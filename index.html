@@ -65,7 +65,7 @@ button{background:none;border:1px solid var(--line);border-radius:8px;padding:7p
 #f img{display:block;max-width:100%;border-radius:8px;margin:8px 0}
 </style></head><body><main>
 <h1>Trading Journal</h1>
-<div id="login" class="hoja" hidden><h2>Entrar a tu diario</h2><p class="nota">Usa el mismo correo y contraseña en tu PC y en tu celular para ver los mismos datos.</p><div class="c"><label for="lm">Correo</label><input id="lm" type="email" autocomplete="email"></div><div class="c"><label for="lp">Contraseña (mínimo 6 caracteres)</label><input id="lp" type="password" autocomplete="current-password"></div><div class="bar" style="margin-top:12px"><button id="lent" class="on">Entrar</button><button id="lcre">Crear cuenta</button></div></div>
+<div id="login" class="hoja" hidden><h2>Entrar a tu diario</h2><p class="nota">Entra con tu cuenta de Google, en tu PC y en tu celular, para ver los mismos datos. Solo la primera vez en cada dispositivo.</p><div class="bar" style="margin-top:12px"><button id="lg" class="on">Continuar con Google</button></div></div>
 <div class="res" id="res"></div>
 <div class="tabs" id="tabs"><button data-t="reg">Registro</button><button data-t="cal">Calendario</button><button data-t="tab">Tabla</button><button data-t="sum">Resumen y gráficas</button><button data-t="rev">Revisión</button></div>
 <div id="reg"><div class="bar"><select class="sel" id="lista" aria-label="Elegir registro"></select><button id="nuevo">Nuevo registro</button><button id="borrar">Eliminar</button></div>
@@ -214,7 +214,7 @@ const st=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Ob
 const dbA=uid=>{const base=()=>fs.collection('users').doc(uid);return{
 collection:k=>({get:async()=>{const sn=await base().collection(k).get();return{docs:sn.docs.map(d=>({id:d.id,data:()=>d.data()}))}}}),
 doc:p=>{const[k,id]=p.split('/');const r=base().collection(k).doc(id);return{set:async d=>{await r.set(d)},delete:async()=>{await r.delete()}}}}};
-const errFb=x=>({'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'Ese correo no tiene cuenta. Toca Crear cuenta.','auth/email-already-in-use':'Ese correo ya tiene cuenta. Toca Entrar.','auth/weak-password':'La contraseña es muy corta (mínimo 6 caracteres).','auth/invalid-email':'El correo no es válido.','auth/network-request-failed':'No hay internet.','auth/operation-not-allowed':'Falta activar Correo/Contraseña en Firebase (Authentication).','auth/too-many-requests':'Demasiados intentos. Espera un momento.'}[x&&x.code]||'No se pudo entrar: '+((x&&(x.message||x.code))||''));
+const errFb=x=>({'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/wrong-password':'Correo o contraseña incorrectos.','auth/user-not-found':'Ese correo no tiene cuenta. Toca Crear cuenta.','auth/email-already-in-use':'Ese correo ya tiene cuenta. Toca Entrar.','auth/weak-password':'La contraseña es muy corta (mínimo 6 caracteres).','auth/invalid-email':'El correo no es válido.','auth/network-request-failed':'No hay internet.','auth/operation-not-allowed':'Falta activar Correo/Contraseña en Firebase (Authentication).','auth/unauthorized-domain':'Falta autorizar este dominio en Firebase (Authentication > Configuración > Dominios autorizados).','auth/too-many-requests':'Demasiados intentos. Espera un momento.'}[x&&x.code]||'No se pudo entrar con Google: '+((x&&(x.message||x.code))||''));
 function modoLocal(t){$('msg').textContent=t;document.body.classList.remove('lg');$('login').hidden=true}
 async function cargar(){
  const c=window.FIREBASE_CONFIG;
@@ -222,15 +222,16 @@ async function cargar(){
  if(!window.firebase){modoLocal('Sin conexión: por ahora tu diario se guarda solo en este dispositivo.');return}
  try{firebase.initializeApp(c);au=firebase.auth();fs=firebase.firestore()}catch(x){modoLocal('La configuración de Firebase no es válida. Revisa config.js.');return}
  document.body.classList.add('lg');
+ try{await au.getRedirectResult()}catch(x){}
  const u=await new Promise(ok=>{const off=au.onAuthStateChanged(x=>{off();ok(x)},()=>ok(null))});
- if(!u){$('login').hidden=false;$('msg').textContent='Entra con tu correo para sincronizar tus datos.';return}
+ if(!u){$('login').hidden=false;$('msg').textContent='Entra con Google para sincronizar tus datos.';return}
  conectar(u)}
-async function entrar(nuevo){const m=$('lm').value.trim(),p=$('lp').value;if(!m||p.length<6){$('msg').textContent='Escribe tu correo y una contraseña de al menos 6 caracteres.';return}
- $('msg').textContent='Conectando…';
- try{const r=nuevo?await au.createUserWithEmailAndPassword(m,p):await au.signInWithEmailAndPassword(m,p);
- $('login').hidden=true;conectar(r.user)}catch(x){$('msg').textContent=errFb(x)}}
-$('lent').onclick=()=>entrar(false);$('lcre').onclick=()=>entrar(true);
-$('lp').addEventListener('keydown',ev=>{if(ev.key==='Enter')entrar(false)});
+async function entrarG(){$('msg').textContent='Conectando con Google…';const pr=new firebase.auth.GoogleAuthProvider();
+ try{const r=await au.signInWithPopup(pr);$('login').hidden=true;conectar(r.user)}
+ catch(x){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(x.code)){try{await au.signInWithRedirect(pr)}catch(y){$('msg').textContent=errFb(y)}}
+ else if(x.code==='auth/popup-closed-by-user'){$('msg').textContent='Cerraste la ventana de Google. Toca el botón para intentar otra vez.'}
+ else $('msg').textContent=errFb(x)}}
+$('lg').onclick=entrarG;
 $('salir').onclick=async()=>{let p=false;try{p=!!localStorage.getItem(DK)}catch(x){}if(p||busy){$('msg').textContent='Espera a que termine de guardar y vuelve a intentar.';return}
  await au.signOut();try{localStorage.removeItem(K);localStorage.removeItem(RK);localStorage.removeItem(DK)}catch(x){}location.reload()};
 async function conectar(ses){const zonas=[$('reg'),$('v')];zonas.forEach(z=>z.inert=true);$('msg').textContent='Cargando tus datos…';
