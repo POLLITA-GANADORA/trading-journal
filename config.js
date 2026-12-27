@@ -1,11 +1,9 @@
-// Pega aquí la configuración de tu app web de Firebase
-// (Firebase > Configuración del proyecto > Tus apps > Configuración del SDK > "Config").
-// Estos datos no son secretos: la seguridad la dan el inicio de sesión y las reglas de firestore.rules.
+// Configuración de Firebase para tu diario (proyecto trading-journal)
 window.FIREBASE_CONFIG = {
-  apiKey: 'TU-API-KEY',
-  authDomain: 'TU-PROYECTO.firebaseapp.com',
-  projectId: 'TU-PROYECTO',
-  storageBucket: 'TU-PROYECTO.appspot.com',
-  messagingSenderId: 'TU-NUMERO',
-  appId: 'TU-APP-ID'
+  apiKey: 'AIzaSyAIMLc3s--I-x_7sT5SxKhpZH1-1XhTPpM',
+  authDomain: 'trading-journal-dff0d.firebaseapp.com',
+  projectId: 'trading-journal-dff0d',
+  storageBucket: 'trading-journal-dff0d.firebasestorage.app',
+  messagingSenderId: '978724213393',
+  appId: '1:978724213393:web:2cc901f6091ec8b6daa530'
 };
